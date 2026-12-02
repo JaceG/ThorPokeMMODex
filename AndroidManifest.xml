@@ -6,9 +6,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- lets the Swap screens button find PokeMMO's launcher entry -->
+    <!-- lets the Swap screens button find PokeMMO's launcher entry, and the retirement notice see whether ThorDex is installed -->
     <queries>
         <package android:name="eu.pokemmo.client" />
+        <package android:name="local.thor.dex" />
     </queries>
 
     <application

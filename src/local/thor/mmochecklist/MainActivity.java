@@ -94,12 +94,12 @@ public class MainActivity extends Base {
         shell.addView(content, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         setContentView(shell);
 
+        updater = new Updater(this); // before showStart, whose button uses it
+        updater.takeTestFeed(getIntent());
         if (userName(prefs.getLong("user", -1)) != null) showChecklist(); else showStart();
         selectTab(prefs.getInt("tab", TAB_CHECKLIST));
 
-        updater = new Updater(this);
-        updater.takeTestFeed(getIntent());
-        updater.check(false);
+        if (state == null) updater.moved(); // retired: point to ThorDex instead of checking for updates
     }
 
     @Override
@@ -311,8 +311,8 @@ public class MainActivity extends Base {
         TextView v = label("Version " + Updater.installedName(this), 13, false, 0);
         v.setAlpha(0.6f);
         version.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        Button check = button("Check for updates");
-        check.setOnClickListener(x -> updater.check(true));
+        Button check = button(updater.newAppIntent() != null ? "Open ThorDex" : "Get ThorDex");
+        check.setOnClickListener(x -> updater.getNewApp());
         version.addView(check);
         col.addView(version);
 

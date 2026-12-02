@@ -38,8 +38,11 @@ public final class Updater {
     static final String FEED = "https://api.github.com/repos/" + REPO + "/releases/latest";
     static final String INSTALLED = "local.thor.mmochecklist.UPDATE_RESULT";
     static final long EVERY = 6 * 60 * 60 * 1000L;
+    /** This app is retired; ThorDex replaces it (repo JaceG/ThorDex). */
+    static final String NEW_APP = "local.thor.dex";
+    static final String NEW_FEED = "https://api.github.com/repos/JaceG/ThorDex/releases/latest";
 
-    static final class Release { String tag, notes, url; long size; int code; }
+    static final class Release { String tag, notes, url, pkg; long size; int code; }
 
     final Base a;
     boolean busy;
@@ -94,7 +97,7 @@ public final class Updater {
         new Thread(() -> {
             Release found = null;
             String error = null;
-            try { found = latest(feed); } catch (Exception e) { error = e.getMessage(); }
+            try { found = latest(feed, a.getPackageName()); } catch (Exception e) { error = e.getMessage(); }
             Release r = found;
             String err = error;
             a.runOnUiThread(() -> {
@@ -105,7 +108,7 @@ public final class Updater {
         }).start();
     }
 
-    static Release latest(String feed) throws IOException, org.json.JSONException {
+    static Release latest(String feed, String pkg) throws IOException, org.json.JSONException {
         HttpURLConnection c = (HttpURLConnection) new URL(feed).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(15000);
@@ -116,6 +119,7 @@ public final class Updater {
         JSONObject j = new JSONObject(read(c.getInputStream()));
         Release r = new Release();
         r.tag = j.getString("tag_name");
+        r.pkg = pkg;
         r.code = code(r.tag);
         r.notes = j.optString("body", "").trim();
         JSONArray assets = j.getJSONArray("assets");
@@ -137,6 +141,44 @@ public final class Updater {
                 .setPositiveButton("Update", (d, w) -> install(r))
                 .setNegativeButton("Later", null)
                 .show();
+    }
+
+    /** The retirement notice: this app gets no more updates; ThorDex replaces it. Shown when the app opens. */
+    void moved() {
+        boolean have = newAppIntent() != null;
+        new AlertDialog.Builder(a)
+                .setTitle("ThorPokeMMODex is now ThorDex")
+                .setMessage("This is the last version of ThorPokeMMODex. It won't get any more updates.\n\n"
+                        + "ThorDex has the same PokeMMO guide and both-screen layouts, plus guides for other games. "
+                        + (have ? "You already have it." : "It installs next to this app; once you've moved over, you can uninstall this one.")
+                        + "\n\nYour characters and ticked steps here don't carry over to ThorDex.")
+                .setPositiveButton(have ? "Open ThorDex" : "Get ThorDex", (d, w) -> getNewApp())
+                .setNegativeButton("Not now", null)
+                .show();
+    }
+
+    Intent newAppIntent() { return a.getPackageManager().getLaunchIntentForPackage(NEW_APP); }
+
+    /** Opens ThorDex if it's installed; otherwise downloads its latest release and installs it. */
+    void getNewApp() {
+        Intent open = newAppIntent();
+        if (open != null) { a.startActivity(open); return; }
+        if (busy) return;
+        busy = true;
+        String feed = a.prefs.getString("updateFeed", NEW_FEED); // the test feed stands in for ThorDex's when set
+        new Thread(() -> {
+            Release found = null;
+            String error = null;
+            try { found = latest(feed, NEW_APP); } catch (Exception e) { error = e.getMessage(); }
+            Release r = found;
+            String err = error;
+            a.runOnUiThread(() -> {
+                busy = false;
+                if (a.isFinishing()) return;
+                if (err != null || r == null) a.toast("Couldn't reach ThorDex's download" + (err == null ? "" : ": " + err));
+                else install(r);
+            });
+        }).start();
     }
 
     /** Called when the window comes back: carries on once installs from this app have been allowed. */
@@ -162,15 +204,16 @@ public final class Updater {
         box.setPadding(a.dp(20), a.dp(12), a.dp(20), a.dp(4));
         box.addView(status);
         box.addView(bar);
-        AlertDialog progress = new AlertDialog.Builder(a).setTitle("Updating to " + r.tag).setView(box).setCancelable(false).show();
+        boolean other = !a.getPackageName().equals(r.pkg);
+        AlertDialog progress = new AlertDialog.Builder(a).setTitle(other ? "Getting ThorDex " + r.tag : "Updating to " + r.tag).setView(box).setCancelable(false).show();
         File apk = new File(a.getCacheDir(), "update.apk");
         new Thread(() -> {
             String error = null;
             try {
                 download(r, apk, done -> a.runOnUiThread(() -> bar.setProgress((int) (done * 1000))));
                 PackageInfo p = a.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
-                if (p == null || !a.getPackageName().equals(p.packageName)) throw new IOException("the download isn't this app");
-                commit(apk);
+                if (p == null || !r.pkg.equals(p.packageName)) throw new IOException(other ? "the download isn't ThorDex" : "the download isn't this app");
+                commit(apk, r.pkg);
             } catch (Exception e) {
                 error = e.getMessage();
             }
@@ -205,7 +248,7 @@ public final class Updater {
     }
 
     /** Hands the APK to Android's installer, which shows its own confirm screen. */
-    void commit(File apk) throws IOException {
+    void commit(File apk, String pkg) throws IOException {
         Context app = a.getApplicationContext();
         if (!listening) {
             listening = true;
@@ -226,7 +269,7 @@ public final class Updater {
         }
         PackageInstaller installer = app.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(app.getPackageName());
+        params.setAppPackageName(pkg);
         int id = installer.createSession(params);
         try (PackageInstaller.Session s = installer.openSession(id)) {
             try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("app.apk", 0, apk.length())) {

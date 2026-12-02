@@ -1,5 +1,9 @@
 # ThorPokeMMODex
 
+> **ThorPokeMMODex is retired. It's now [ThorDex](https://github.com/JaceG/ThorDex)** — the same PokeMMO guide and
+> both-screen layouts, plus guides for other games. **[Get ThorDex at getthordex.com](https://getthordex.com)**.
+> This repository is read-only, and version 1.3.0 was the last release. Opening it shows a button that installs ThorDex.
+
 **A story checklist, Pokédex and region maps for PokeMMO, made for the AYN Thor's two screens.**
 
 A companion app for playing [PokeMMO](https://pokemmo.com) on a two-screen Android handheld like the AYN Thor. Keep the
